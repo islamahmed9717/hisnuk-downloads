@@ -1,0 +1,38 @@
+name: receive
+
+# Copies finished installers from a short-lived download address into the "preview" release here.
+# Started by the owner only. Each file must match its SHA-256, or nothing is published.
+on:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: 'JSON list of {name, url, sha256}'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  receive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and check
+        run: |
+          mkdir files
+          jq -c '.inputs.files | fromjson | .[]' "$GITHUB_EVENT_PATH" > list
+          while read -r f; do
+            name=$(jq -r .name <<< "$f"); url=$(jq -r .url <<< "$f"); sum=$(jq -r .sha256 <<< "$f")
+            [[ "$name" =~ ^Steadfast-[A-Za-z0-9.-]+$ && "$sum" =~ ^[0-9a-f]{64}$ ]] || { echo "bad entry"; exit 1; }
+            echo "::add-mask::$url"
+            curl -fsSL --retry 3 -o "files/$name" "$url"
+            echo "$sum  $name" >> files/SHA256SUMS.txt
+          done < list
+          cd files && sha256sum -c SHA256SUMS.txt
+      - name: Replace the preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete preview --cleanup-tag --yes || true
+          gh release create preview files/* --prerelease --target "$GITHUB_SHA" --title "Steadfast test version" \
+            --notes "Free test versions. Which file to choose and how to install it: see the [README](https://github.com/$GITHUB_REPOSITORY#readme)."
