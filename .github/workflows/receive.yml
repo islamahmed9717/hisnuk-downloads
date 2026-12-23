@@ -31,7 +31,7 @@ jobs:
           jq -c '.inputs.files | fromjson | .[]' "$GITHUB_EVENT_PATH" > list
           while read -r f; do
             name=$(jq -r .name <<< "$f"); url=$(jq -r .url <<< "$f"); sum=$(jq -r .sha256 <<< "$f")
-            [[ "$name" =~ ^(Steadfast-|steadfast-|latest)[A-Za-z0-9._-]*$ && "$sum" =~ ^[0-9a-f]{64}$ ]] || { echo "bad entry"; exit 1; }
+            [[ "$name" =~ ^(Hisnuk-|hisnuk-|latest)[A-Za-z0-9._-]*$ && "$sum" =~ ^[0-9a-f]{64}$ ]] || { echo "bad entry"; exit 1; }
             echo "::add-mask::$url"
             curl -fsSL --retry 3 -o "files/$name" "$url"
             echo "$sum  $name" >> files/SHA256SUMS.txt
@@ -44,9 +44,9 @@ jobs:
         run: |
           if [ "$TAG" = preview ]; then
             gh release delete preview --cleanup-tag --yes || true
-            kind=(--prerelease --title "Steadfast test version")
+            kind=(--prerelease --title "Hisnuk test version")
           else
-            kind=(--latest --title "Steadfast ${TAG#v}")
+            kind=(--latest --title "Hisnuk ${TAG#v}")
           fi
           gh release create "$TAG" files/* "${kind[@]}" --target "$GITHUB_SHA" \
             --notes "Which file to choose and how to install it: see the [README](https://github.com/$GITHUB_REPOSITORY#readme)."
